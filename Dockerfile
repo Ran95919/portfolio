@@ -22,8 +22,10 @@ RUN composer install --no-dev --optimize-autoloader
 # Donner les bons droits
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Exposer le port
-EXPOSE 80
 
-# Commande de démarrage
-CMD ["apache2-foreground"]
+# Exposer le port injecté par Render
+EXPOSE $PORT
+
+# Démarrer Apache en utilisant la variable PORT de Render
+CMD ["bash", "-c", "sed -i 's/80/${PORT}/g' /etc/apache2/sites-available/000-default.conf && apache2-foreground"]
+
