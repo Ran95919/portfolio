@@ -1,41 +1,29 @@
-# Utiliser PHP 8.2 avec Apache
+# Utiliser une image PHP + Apache
 FROM php:8.2-apache
 
-# Installer les extensions nécessaires à Laravel
+# Installer les extensions PHP nécessaires à Laravel
 RUN apt-get update && apt-get install -y \
-    git unzip libpng-dev libonig-dev libxml2-dev zip curl \
-    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
+    git unzip libzip-dev zip libonig-dev libxml2-dev \
+    && docker-php-ext-install pdo_mysql mbstring zip exif pcntl bcmath
 
-# Activer mod_rewrite pour Laravel
+# Activer mod_rewrite pour Apache (important pour Laravel routes)
 RUN a2enmod rewrite
 
-# Installer Composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-# Copier le projet dans le conteneur
+# Définir le répertoire de travail
 WORKDIR /var/www/html
-COPY . .
 
-# Installer les dépendances Laravel
-RUN composer install --no-dev --optimize-autoloader
+# Copier tout le code source
+COPY . /var/www/html
 
-# Donner les bons droits
+# Changer le DocumentRoot vers /public
+RUN sed -i 's|/var/www/html|/var/www/html/public|g' /etc/apache2/sites-available/000-default.conf
+
+# Donner accès à Laravel storage et bootstrap/cache
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Configurer Apache pour pointer vers /public
-RUN echo '<VirtualHost *:80>\n\
-    DocumentRoot /var/www/html/public\n\
-    <Directory /var/www/html/public>\n\
-        Options Indexes FollowSymLinks\n\
-        AllowOverride All\n\
-        Require all granted\n\
-    </Directory>\n\
-</VirtualHost>' > /etc/apache2/sites-available/laravel.conf \
-    && a2ensite laravel \
-    && a2dissite 000-default
+# Installer Composer
+COPY --from=composer:2.7 /usr/bin/composer /usr/bin/composer
+RUN composer install --no-dev --optimize-autoloader
 
-# Exposer le port injecté par Render
-EXPOSE $PORT
-
-# Démarrer Apache en utilisant le bon port
-CMD ["bash", "-c", "sed -i 's/80/${PORT}/g' /etc/apache2/sites-available/laravel.conf && apache2-foreground"]
+# Exposer le port 80
+EXPOSE 80
