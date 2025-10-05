@@ -22,10 +22,20 @@ RUN composer install --no-dev --optimize-autoloader
 # Donner les bons droits
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
+# Configurer Apache pour pointer vers /public
+RUN echo '<VirtualHost *:80>\n\
+    DocumentRoot /var/www/html/public\n\
+    <Directory /var/www/html/public>\n\
+        Options Indexes FollowSymLinks\n\
+        AllowOverride All\n\
+        Require all granted\n\
+    </Directory>\n\
+</VirtualHost>' > /etc/apache2/sites-available/laravel.conf \
+    && a2ensite laravel \
+    && a2dissite 000-default
 
 # Exposer le port injecté par Render
 EXPOSE $PORT
 
-# Démarrer Apache en utilisant la variable PORT de Render
-CMD ["bash", "-c", "sed -i 's/80/${PORT}/g' /etc/apache2/sites-available/000-default.conf && apache2-foreground"]
-
+# Démarrer Apache en utilisant le bon port
+CMD ["bash", "-c", "sed -i 's/80/${PORT}/g' /etc/apache2/sites-available/laravel.conf && apache2-foreground"]
